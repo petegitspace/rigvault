@@ -1,58 +1,62 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# RigVault
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+RigVault is a Laravel web app for keeping track of mining machines and their saved pool settings. [Live app](https://rigvault.zylonode.com/)
 
-## About Laravel
+## Features
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Accounts.** Register, sign in, and manage your profile. Optional authenticator-app two-factor authentication uses TOTP and one-time recovery codes.
+- **Miner inventory.** Save each miner’s name, IP address, Stratum pool URL, and worker name. Each account can view only its own miners.
+- **Pool changes.** Updating a saved pool URL requires ownership and confirmed 2FA. RigVault accepts `stratum+tcp://` and `stratum+ssl://` URLs and limits changes to five attempts per minute per user. Updates are saved in RigVault. Operators apply the saved settings to the physical miner separately.
+- **Audit history.** Each successful pool change records who made it, the UTC timestamp, the request IP, and the old and new URLs. The miner update and audit row are saved in one database transaction.
+- **Profile pictures.** Upload, replace, or remove a JPEG or PNG up to 4 MB and 2,048 × 2,048 pixels. RigVault decodes the upload, creates a new JPEG no larger than 512 × 512, and stores it outside the public web root. Profile pictures are served through an authenticated route.
+- **Interface.** Blade views provide a public landing page with a sample fleet, menus for signed-in and signed-out visitors, and breadcrumbs for the workspace.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Tools
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Area | Tools used |
+| --- | --- |
+| Application | Laravel 13, PHP, Composer |
+| Interface | Blade and CSS served from `public/` |
+| Authentication | Laravel Fortify for registration, sessions, TOTP, and recovery codes |
+| Miner management | Eloquent, Laravel policies, validation rules, rate limiting, and database transactions |
+| Avatar processing | PHP GD and Laravel Filesystem |
+| Database | MySQL in production, SQLite for the local setup and in-memory feature tests |
+| Testing | PHPUnit, Laravel HTTP tests, and fake filesystem storage |
+| Production hosting | Ubuntu, CloudPanel, Nginx, PHP 8.5-FPM, and HTTPS |
 
-## Learning Laravel
+## Local setup
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Use PHP 8.5 to match production, Composer, and the PHP extensions required by Laravel, including `gd` and `pdo_sqlite` for the setup below.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```sh
+git clone https://github.com/petegitspace/rigvault.git
+cd rigvault
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Open `http://localhost:8000`. The app pages use CSS checked into `public/`, so this setup can run without a frontend build.
 
-## Contributing
+## Tests
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```sh
+php artisan test
+```
 
-## Code of Conduct
+The feature tests use an isolated in-memory SQLite database. They cover account and TOTP flows, cross-account miner access, Stratum URL validation, rate limiting, audit consistency, fake image rejection, and JPEG re-encoding.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Production
 
-## Security Vulnerabilities
+Set the web root to the application’s `public/` directory. Use MySQL with `pdo_mysql`, set `APP_ENV=production` and `APP_DEBUG=false`, and configure `APP_URL` for the HTTPS domain. Give the PHP process write access to `storage/` and `bootstrap/cache/`.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```sh
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+php artisan optimize
+```
 
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Use `/up` for a health check. Keep the production `.env` private and preserve its `APP_KEY` across deployments because it protects stored 2FA secrets. Include the MySQL database and `storage/app/avatars` in backups, and store the application key separately in a secrets vault.
